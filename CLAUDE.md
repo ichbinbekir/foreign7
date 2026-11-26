@@ -88,9 +88,9 @@ gizli; sadece göz butonuyla açılıyor.
 - [x] Native Breeze görünümü doğrulandı.
 - [x] Meta+S zinciri, gerçek oturumda DBus `invokeShortcut` ile test edildi ve kullanıcı da fiilen
       kullanıyor.
-- [ ] Wayland'de pencere arkadayken öne gelme (`MainWindow.bring_to_front`, hide+show hilesi) test
-      edilmedi.
-- [ ] Telaffuz sesinin gerçekten çaldığı test edilmedi.
+- [x] Wayland'de pencere arkadayken öne gelme (`MainWindow.bring_to_front`, hide+show hilesi):
+      kullanıcı doğruladı, düzgün çalışıyor.
+- [x] Telaffuz sesleri (`ffplay`): kullanıcı doğruladı, çalışıyor.
 
 ## Teknik kararlar ve nedenleri
 
@@ -126,6 +126,12 @@ gizli; sadece göz butonuyla açılıyor.
     eşleşmiyor, ayrı liste olarak gösteriliyor.
   - Tanım ve örneklerde `get_text("")` kullanılıyor; `" "` ile kelimeler bölünüyordu ("try ing").
   - Site değişirse bozulacak yer burası. Örnek sayfalarla test etmek en kolayı.
+- **Ağ kullanımı (kullanıcı için önemli, bozma):** Cambridge'e sadece **yeni** kelimede gidilir
+  (EN + TR, 2 paralel istek). Sonucun tamamı SQLite'a JSON olarak yazılır. Listede gezinmek,
+  kayıtlı kelimeyi tekrar Meta+S ile açmak ve göz butonu tamamen DB'den çalışır; kayıtlı kelimede
+  sadece `lookups` artar. Ağa çıkan diğer tek yollar: sağ tık "Refresh from Cambridge" (`force`)
+  ve bir ses dosyasının ilk çalınışı (sonra `~/.cache/foreign7/audio`'dan). Bulunamayan kelimeler
+  kaydedilmez. Yeni bir özellik eklerken bu "bir kez çek, sonra yerelden oku" ilkesini koru.
 - **DB (`db.py`):** SQLite `~/.local/share/foreign7/foreign7.db`, tablo `words(word UNIQUE,
   headword, levels, data JSON, lookups, created_at, updated_at)`. `data`, `cambridge.Result`'ın
   JSON hali (`Result.to_dict/from_dict`).
@@ -238,3 +244,5 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
   - Eski proje klasörü `~/Documents/test` silindi (içeriği `old/` altında ve GitHub'da).
   - Kullanıcı kararları: `old/` örnek alınmayacak (gerekirse kendisi söyleyecek). Commit serbest,
     push sadece kullanıcı isteyince.
+  - Kullanıcı doğruladı: pencerenin öne gelmesi ve telaffuz sesleri çalışıyor. Kullanıcının
+    sorusu üzerine ağ kullanımı ilkesi "Teknik kararlar" bölümüne yazıldı.
