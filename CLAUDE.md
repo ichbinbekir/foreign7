@@ -35,6 +35,18 @@ gizli; sadece göz butonuyla açılıyor.
    rozetleri (`ui/word_view.py: LEVEL_COLORS`).
 5. **Git:** Kullanıcı isteyince commit at. Commit mesajları İngilizce, sonunda attribution satırı.
 6. **Monorepo:** Kökte `desktop/` var. İleride `api/` (Go, VDS'te) ve `mobile/` (Flutter) gelecek.
+7. **Cambridge içeriği ve lisans:** Kod MIT lisanslı (`LICENSE`, sahibi "ichbinbekir"). Lisans
+   metnine dokunma; Cambridge uyarısı `docs/README.md` ("Dictionary content") ve
+   `desktop/README.md` içinde. Kurallar:
+   - Repoya Cambridge verisi koyma: tam HTML sayfaları, sözlük dökümleri, toplu çekilmiş veri yok.
+     Test gerekiyorsa küçük, elle hazırlanmış HTML parçaları kullan.
+   - Sözlük içeriğini her istemci **kendisi** çeker, sadece kullanıcı bir kelimeye bakınca.
+     Toplu tarama ya da önceden indirme yok.
+   - **Gelecekteki VDS API'si Cambridge'den veri çekip dağıtmamalı** (bu yeniden dağıtım olur).
+     API sadece kullanıcının kelime listesini, notlarını ve tekrar ilerlemesini senkronize eder.
+     Tanımlar her cihazda yerel olarak çekilir ve önbelleğe alınır. Merkezi içerik gerekirse
+     Cambridge'in lisanslı API'si değerlendirilmeli.
+   - Cambridge logosu ve markası kullanılmaz.
 
 ## Mevcut durum (2026-11-26)
 
@@ -53,14 +65,19 @@ gizli; sadece göz butonuyla açılıyor.
 - Tek kopya çalışıyor. CLI: `foreign7 [word] | --selection | --background | --quit`.
 - Arayüz İngilizce.
 
+- **Kurulu ve kullanımda.** Sistem `pyside6` (pacman) + `desktop/.venv` (`--system-site-packages`,
+  editable, `[dev]` ile ruff). Native görünüm doğrulandı: style `breeze`, ikonlar `breeze-dark`,
+  font Noto Sans. Ekran görüntüleri `docs/screenshot{1,2,3}.png`.
+- Kullanıcı Meta+S'yi kendi kullanıyor; DB'de kendi kelimeleri var ("terminal", "designed").
+  **Kullanıcının DB'sine test kaydı bırakma.** Test için geçici DB kullan (bkz. "Komutlar").
+
 ### Yarım kalan / doğrulanmamış
-- [ ] **Kullanıcının `sudo pacman -S pyside6` çalıştırması bekleniyor.** Ardından
-      `desktop/install.sh --dev` çalıştırılacak. venv (`desktop/.venv`) ve ruff zaten kurulu,
-      PySide6 olmadığı için uygulama şu an açılmıyor. install.sh PySide6 yoksa durup komutu yazıyor.
-- [ ] Sistem Qt ile **native Breeze görünümü doğrulanmadı.** Kurulumdan sonra offscreen ekran
-      görüntüsüyle ve kullanıcıya sorarak kontrol et. Eski `theme.py` hack'i silindi.
-- [ ] Fiziksel Meta+S basımı test edilmedi. DBus `invokeShortcut` ile aynı sinyal yolu test edildi
-      ve çalıştı.
+- [x] PySide6 kurulumu. Not: Arch'ta `pacman -S` tek başına kısmi güncelleme yapıp PySide6'yı
+      bozdu (`undefined symbol ... Qt_6`, qt6-base 6.12.0 / pyside6 6.12.1'e göre derlenmiş).
+      Çözüm `sudo pacman -Syu`. Benzer hatada önce bunu kontrol et.
+- [x] Native Breeze görünümü doğrulandı.
+- [x] Meta+S zinciri, gerçek oturumda DBus `invokeShortcut` ile test edildi ve kullanıcı da fiilen
+      kullanıyor.
 - [ ] Wayland'de pencere arkadayken öne gelme (`MainWindow.bring_to_front`, hide+show hilesi) test
       edilmedi.
 - [ ] Telaffuz sesinin gerçekten çaldığı test edilmedi.
@@ -112,8 +129,11 @@ gizli; sadece göz butonuyla açılıyor.
 ```
 foreign7/
 ├── CLAUDE.md            ← bu dosya (Türkçe)
-├── README.md            ← monorepo özeti (İngilizce)
+├── LICENSE              ← MIT
 ├── .editorconfig  .gitignore
+├── docs/
+│   ├── README.md        ← proje özeti, ekran görüntüleri, Cambridge uyarısı (GitHub ana sayfası)
+│   └── screenshot1.png  screenshot2.png  screenshot3.png
 └── desktop/
     ├── pyproject.toml   ← bağımlılıklar, `foreign7` gui-script
     ├── ruff.toml        ← indent-width = 2
@@ -133,9 +153,17 @@ cd desktop
 .venv/bin/foreign7                     # ya da ~/.local/bin/foreign7
 .venv/bin/foreign7 --quit              # çalışan kopyayı durdur
 .venv/bin/ruff format src && .venv/bin/ruff check src
-QT_QPA_PLATFORM=offscreen ...          # ekran görüntüsüyle GUI testi (widget.grab().save())
 ./uninstall.sh [--purge]
 ```
+
+**GUI testi / ekran görüntüsü:** Gerçek Wayland platformunda, ekranda pencere açmadan çizdir.
+Böylece native tema da görünür; offscreen platform Plasma temasını yüklemiyor:
+`win.setAttribute(Qt.WA_DontShowOnScreen); win.show(); win.grab().save(...)`. Kullanıcının
+DB'sini kirletmemek için `foreign7.db.Database.__init__` varsayılan yolunu geçici bir dosyaya
+yönlendir. Ekran görüntüleri HiDPI (2200x1560).
+**Kısayol testi:** `printf 'word' | wl-copy --primary`, ardından
+`qdbus6 org.kde.kglobalaccel /component/foreign7 org.kde.kglobalaccel.Component.invokeShortcut lookup-selection`.
+Test kelimesini sonra DB'den sil.
 
 Sisteme yazılanlar: `~/.local/bin/foreign7` (symlink), `~/.local/share/applications/foreign7.desktop`,
 `~/.local/share/icons/hicolor/scalable/apps/foreign7.svg`, `~/.config/autostart/foreign7.desktop`.
@@ -168,7 +196,6 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
 
 - Yeni bir şey seçmeden Meta+S'ye basılırsa son seçili metne bakılıyor (primary selection'ın doğası).
 - Phrasal verb girişlerinde ("give up") IPA sadece "give" için geliyor (Cambridge böyle veriyor).
-- `~/.local/share/foreign7/foreign7.db` içinde test kaydı "overwhelmed" var.
 
 ## Oturum günlüğü
 
@@ -184,5 +211,10 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
     temizlendi.
   - git başlatıldı, ilk commit atıldı.
 
-  Bekleyen: kullanıcı `sudo pacman -S pyside6` çalıştıracak, sonra `install.sh --dev` ve native
-  görünüm kontrolü yapılacak.
+- **2026-11-26 — Oturum 1 (devam):**
+  - Kullanıcı `pyside6`'yı kurdu. Kısmi güncelleme sorunu `pacman -Syu` ile çözüldü.
+  - Native Breeze görünümü doğrulandı.
+  - Kök README `docs/README.md`'ye taşındı; ekran görüntüleri eklendi.
+  - MIT `LICENSE` eklendi, `pyproject.toml`'a `license = "MIT"` yazıldı.
+  - Cambridge uyarısı README'lere, içerik kuralları bu dosyaya eklendi.
+  - Kullanıcı repoyu GitHub'a koymayı planlıyor; e-postasının görünmesinde sorun yok.

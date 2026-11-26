@@ -89,3 +89,10 @@ Code style: 2-space indentation, 100 columns (see `ruff.toml`).
 | `src/foreign7/db.py` | SQLite storage |
 | `src/foreign7/ui/main_window.py` | Main window: search box, word list |
 | `src/foreign7/ui/word_view.py` | Word card |
+
+## Dictionary content and license
+
+Not affiliated with Cambridge University Press & Assessment. Dictionary entries are fetched at
+runtime when you look a word up and cached locally for personal use; see
+[docs/README.md](../docs/README.md#dictionary-content). The code is MIT licensed
+([LICENSE](../LICENSE)).
