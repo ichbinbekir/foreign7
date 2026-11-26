@@ -130,8 +130,8 @@ gizli; sadece göz butonuyla açılıyor.
 - İmaj: `scratch` tabanlı, yaklaşık 11 MB, UID 65532. amd64 ve arm64 için yerelde podman ile
   derlendi. Container içinde uçtan uca curl testi yapıldı.
 - CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). İlk çalışma (`37ef347`)
-  **başarılı**; `ghcr.io/ichbinbekir/foreign7-api:latest` yayınlandı ve kullanıcı çekti.
-  O imaj JWT öncesi sürüm. Çalışmaları görmek için:
+  **başarılı**. `3715bfc` (JWT + compose + godotenv) de başarılı; `ghcr.io/ichbinbekir/foreign7-api:latest`
+  artık JWT'li sürüm. Kullanıcının yerelde çektiği `:latest` eski (JWT öncesi) olabilir. Çalışmaları görmek için:
   `curl -s "https://api.github.com/repos/ichbinbekir/foreign7/actions/runs?per_page=3"`. İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
   girdisi (`sqlc-version`), `postgres:19` servis imajı, GHCR paket görünürlüğü (ilk push'ta
   private olabilir; paket ayarlarından public/repoya bağlı yapılabilir).
@@ -377,4 +377,4 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
 - **2026-11-26 — Oturum 1 (API, compose):** Kullanıcı isteğiyle godotenv ile `.env` desteği,
   `compose.yaml` (Makefile'daki podman komutlarının yerine) ve sadeleşmiş Makefile. Kullanıcı
   `podman-compose` kurdu. `make test` / `make up` / kullanıcı + JWT + curl / `make clean`
-  uçtan uca doğrulandı. Commit edildi, push edilmedi.
+  uçtan uca doğrulandı. Push edildi (`3715bfc`), CI başarılı.
