@@ -30,7 +30,11 @@ rm -rf "$DESKTOP/.venv" "$DESKTOP/.ruff_cache" "$DESKTOP"/src/*.egg-info
 find "$DESKTOP/src" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 if [ "$PURGE" = 1 ]; then
-  rm -rf ~/.local/share/foreign7 ~/.cache/foreign7 ~/.config/foreign7
+  rm -rf ~/.local/share/foreign7 ~/.config/foreign7
+  # ~/.cache/foreign7 is shared with the old Go app (old/), which keeps its word lists there:
+  # delete only our audio cache, and the directory itself only if nothing else is left.
+  rm -rf ~/.cache/foreign7/audio
+  rmdir ~/.cache/foreign7 2>/dev/null || true
   echo "Foreign7 removed, including saved words and settings."
 else
   echo "Foreign7 removed. Saved words kept in ~/.local/share/foreign7 (use --purge to delete)."
