@@ -1,0 +1,10 @@
+line-length = 100
+indent-width = 2
+target-version = "py312"
+
+[format]
+indent-style = "space"
+quote-style = "double"
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B"]

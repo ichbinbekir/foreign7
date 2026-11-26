@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ruff_cache/
+build/
+dist/
+
+# Editors / OS
+.idea/
+*.swp
+.DS_Store

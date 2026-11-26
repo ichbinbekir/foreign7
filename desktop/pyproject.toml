@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foreign7"
+version = "0.1.0"
+description = "Look up the selected word in Cambridge Dictionary and keep a personal word list (KDE Plasma)."
+readme = "README.md"
+requires-python = ">=3.12"
+# PySide6 is intentionally NOT listed: it comes from the system package (`pacman -S pyside6`)
+# so the app runs on the system Qt and picks up the native Plasma style, colors and icons.
+# The project venv is created with --system-site-packages to see it.
+dependencies = [
+  "requests",
+  "beautifulsoup4",
+  "lxml",
+  "jeepney",
+]
+
+[project.optional-dependencies]
+dev = ["ruff"]
+
+[project.gui-scripts]
+foreign7 = "foreign7.app:main"
+
+[tool.setuptools.package-data]
+foreign7 = ["data/*"]
