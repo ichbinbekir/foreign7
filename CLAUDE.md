@@ -21,12 +21,20 @@ gizli; sadece göz butonuyla açılıyor.
    değiştirdikten sonra şunu çalıştır:
    `desktop/.venv/bin/ruff format desktop/src && desktop/.venv/bin/ruff check desktop/src`.
    Kökteki `.editorconfig` de 2 boşluk diyor.
+   **Go stili:** `gofmt` (sekme; `.editorconfig`'te `[*.go]` tab). Go değiştirdikten sonra
+   `cd api && make vet && make test` çalıştır. SQL değişince `make generate` (sqlc), üretilen
+   `internal/store/` elle düzenlenmez.
 3. **Makine temiz kalmalı:**
    - Kullanıcının global Python'u `~/.venv` (fish'te varsayılan). **Buraya proje paketi kurma.**
      Her şey projeye özel venv'e (`desktop/.venv`) gider.
    - Sisteme yazılan her dosya `desktop/install.sh`'in başında listelenmeli ve
      `desktop/uninstall.sh` onu silmeli. Yeni bir dosya ya da konum eklersen iki betiği de güncelle.
    - pip önbellek kullanmasın (`PIP_NO_CACHE_DIR=1`, install.sh böyle yapıyor).
+   - API geliştirme için yerelde sadece podman ve sistem Go'su kullanılır (Go önbelleği standart
+     `~/go`, `~/.cache/go-build`; kullanıcı zaten kullanıyor). `api/Makefile` oluşturduğu her şeyi
+     başta listeler ve `make clean` siler (container'lar, volume, network, yerel imaj). Çekilen
+     temel imajlar (`postgres:19`, `sqlc/sqlc:1.31.1`, `golang:1.27-trixie`) Makefile başında
+     yazılı. Geçici araç imajlarını (ör. actionlint) kullandıktan sonra `podman rmi` ile sil.
    - Sistem paketi (pacman) gerekirse kullanıcıya sor; sudo'yu kullanıcı çalıştırıyor. Kaldırma
      komutunu da söyle (`sudo pacman -Rns <paket>`).
 4. **Tema:** Elle renk, stil ya da font yazılmaz. Uygulama sistem Qt'si (pacman `pyside6`) ile
@@ -37,7 +45,7 @@ gizli; sadece göz butonuyla açılıyor.
    - **Commit:** Mantıklı noktalarda (bir iş bitince, çalışır durumdayken) sormadan at. Mesajlar
      İngilizce, sonunda attribution satırı.
    - **Push:** Kullanıcı açıkça "push at" demeden **asla push etme**. Force push hiç yok.
-6. **Monorepo:** Kökte `desktop/` var. İleride `api/` (Go, VDS'te) ve `mobile/` (Flutter) gelecek.
+6. **Monorepo:** Kökte `desktop/` ve `api/` (Go, VDS'te) var. İleride `mobile/` (Flutter) gelecek.
    - `old/`: Projenin **önceki sürümü** (Go TUI). Sadece arşiv olarak duruyor; geçmişi (16 commit)
      merge commit `0657bde` ile korunuyor. **Bakma, örnek alma, değiştirme.** Kullanıcı gerektiğinde
      hangi kısmın örnek alınacağını kendisi söyleyecek. Yeni kod ve betikler `old/` yokmuş gibi
@@ -51,7 +59,7 @@ gizli; sadece göz butonuyla açılıyor.
      Test gerekiyorsa küçük, elle hazırlanmış HTML parçaları kullan.
    - Sözlük içeriğini her istemci **kendisi** çeker, sadece kullanıcı bir kelimeye bakınca.
      Toplu tarama ya da önceden indirme yok.
-   - **Gelecekteki VDS API'si Cambridge'den veri çekip dağıtmamalı** (bu yeniden dağıtım olur).
+   - **API (`api/`) Cambridge'den veri çekip dağıtmamalı** (bu yeniden dağıtım olur).
      API sadece kullanıcının kelime listesini, notlarını ve tekrar ilerlemesini senkronize eder.
      Tanımlar her cihazda yerel olarak çekilir ve önbelleğe alınır. Merkezi içerik gerekirse
      Cambridge'in lisanslı API'si değerlendirilmeli.
@@ -90,6 +98,21 @@ gizli; sadece göz butonuyla açılıyor.
 - [x] Wayland'de pencere arkadayken öne gelme (`MainWindow.bring_to_front`, hide+show hilesi):
       kullanıcı doğruladı, düzgün çalışıyor.
 - [x] Telaffuz sesleri (`ffplay`): kullanıcı doğruladı, çalışıyor.
+
+### API (v0.1, `api/`)
+- Go 1.27, `net/http` (Go 1.22+ yönlendirmesi), PostgreSQL 19, pgx v5.11, sqlc 1.31.1.
+- Uç noktalar: `GET /healthz`, `GET /v1/me`, `GET /v1/words?since=N&limit=M`,
+  `GET|PUT|DELETE /v1/words/{word}`. Ayrıntı `api/README.md`'de.
+- CLI: `foreign7-api serve|migrate|user add|token add|token list|token revoke|version`.
+- Testler: birim (auth) ve gerçek PostgreSQL'e karşı 7 entegrasyon testi; hepsi geçiyor.
+- İmaj: `scratch` tabanlı, yaklaşık 11 MB, UID 65532. amd64 ve arm64 için yerelde podman ile
+  derlendi. Container içinde uçtan uca curl testi yapıldı.
+- CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). actionlint temiz. **GitHub'da
+  henüz çalışmadı** (push edilmedi). İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
+  girdisi (`sqlc-version`), `postgres:19` servis imajı, GHCR paket görünürlüğü (ilk push'ta
+  private olabilir; paket ayarlarından public/repoya bağlı yapılabilir).
+- Henüz **istemci yok**: desktop API'ye bağlanmıyor. Sıradaki adım desktop'a senkronizasyon
+  eklemek (bkz. Yol haritası).
 
 ## Teknik kararlar ve nedenleri
 
@@ -136,6 +159,33 @@ gizli; sadece göz butonuyla açılıyor.
   JSON hali (`Result.to_dict/from_dict`).
 - **Ses:** mp3 `~/.cache/foreign7/audio`'ya indiriliyor, `ffplay`, `mpv` ya da `pw-play` ile
   çalınıyor (sırasıyla ilk bulunan).
+- **API — veri modeli:** Sadece kullanıcının kendi verisi: `users`, `api_tokens`
+  (sadece SHA-256 hash), `words(user_id, word, headword, levels text[], lookups, note,
+  created_at, updated_at, deleted_at, version)`. Sözlük içeriği yok; JSON'da bilinmeyen alanlar
+  reddediliyor (ör. `definition`).
+- **API — senkronizasyon:** Global `word_version_seq` sırası. Her değişiklik yeni `version`
+  alıyor. İstemci `since=cursor` ile çekiyor (`has_more` bitene kadar). Silme bir tombstone
+  (`deleted_at`) bırakıyor; tekrar PUT kelimeyi geri getiriyor. Çakışma: `updated_at`'e göre
+  son yazan kazanır (`ON CONFLICT ... WHERE words.updated_at <= excluded.updated_at`). Eski
+  yazma 409 ve güncel kaydı döndürüyor. 5 dakikadan ileri `updated_at` reddediliyor. DELETE
+  sunucu saatini kullanıyor.
+  - Bilinen sınır: Eşzamanlı iki transaction'da sıra numarası commit sırasından farklı olabilir,
+    teorik olarak bir istemci bir değişikliği kaçırabilir. Tek kullanıcılı kullanımda önemsiz;
+    çok kullanıcıya açılırsa düşünülmeli.
+- **API — kimlik doğrulama:** Kayıt uç noktası yok. Kullanıcı ve token'lar CLI ile oluşturuluyor;
+  her cihaza ayrı token. Token biçimi `f7_` + 32 rastgele bayt (base64url). Her istekte
+  `last_used_at` güncelleniyor.
+- **API — migration:** `internal/database/migrations/*.sql` binary'ye gömülü. Sırayla,
+  her biri kendi transaction'ında, advisory lock altında uygulanıyor; `schema_migrations`
+  tablosu. sqlc da şemayı aynı klasörden okuyor. Yeni migration = yeni numaralı dosya; eski
+  dosyalar değiştirilmez.
+- **API — loglar:** JSON (slog). İstek logunda yol değil rota kalıbı (`r.Pattern`) yazılıyor,
+  kelimeler loglara girmiyor.
+- **API — imaj/CI:** Dockerfile `FROM --platform=$BUILDPLATFORM` ile çapraz derliyor
+  (emülasyon yok). CI: `sqlc diff`, gofmt, vet, `go test -race` (postgres:19 servisi), ardından
+  master'da `latest` + `sha-<commit>`, `api/vX.Y.Z` etiketinde `X.Y.Z` olarak
+  `ghcr.io/ichbinbekir/foreign7-api`'ye gönderiyor. Test şemaları her testte rastgele adla
+  açılıp siliniyor.
 - **Wayland odak:** Görünür bir pencere kendini öne getiremiyor. `bring_to_front` pencereyi gizleyip
   yeniden gösteriyor.
 
@@ -150,6 +200,15 @@ foreign7/
 │   ├── README.md        ← proje özeti, ekran görüntüleri, Cambridge uyarısı (GitHub ana sayfası)
 │   └── screenshot1.png  screenshot2.png  screenshot3.png
 ├── old/                 ← önceki sürüm (Go TUI), arşiv, geçmişi korunuyor
+├── .github/workflows/api.yml   ← API testi + GHCR imajı
+├── api/
+│   ├── go.mod  sqlc.yaml  Makefile  Dockerfile  .dockerignore  README.md
+│   ├── cmd/foreign7-api/main.go          ← serve + admin CLI
+│   └── internal/
+│       ├── database/  database.go (pool, migrate), migrations/*.sql, queries/*.sql
+│       ├── store/     ← sqlc çıktısı, elle düzenleme
+│       ├── server/    server.go, middleware.go, respond.go, words.go, server_test.go
+│       └── auth/      token.go (+ test)
 └── desktop/
     ├── pyproject.toml   ← bağımlılıklar, `foreign7` gui-script
     ├── ruff.toml        ← indent-width = 2
@@ -170,6 +229,18 @@ cd desktop
 .venv/bin/foreign7 --quit              # çalışan kopyayı durdur
 .venv/bin/ruff format src && .venv/bin/ruff check src
 ./uninstall.sh [--purge]
+```
+
+API:
+
+```sh
+cd api
+make test          # podman'da postgres açar, tüm testler (-race)
+make run           # kaynaktan :8080
+make generate      # SQL değişince (sqlc, podman imajıyla)
+make image-run     # imajı podman ile derleyip :8080'de çalıştır
+podman exec foreign7-api /foreign7-api user add <ad> <cihaz>   # token üretir
+make clean         # oluşturulan her şeyi sil
 ```
 
 **GUI testi / ekran görüntüsü:** Gerçek Wayland platformunda, ekranda pencere açmadan çizdir.
@@ -202,8 +273,16 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
 - [ ] Kelimenin nerede görüldüğünü kaydetme (bağlam: cümle, kaynak). Browser eklentisiyle daha kolay.
 - [ ] Kelimeye not ekleme, Anki'ye dışa aktarma.
 
+**API / senkronizasyon**
+- [x] `api/` v0.1: kelime listesi senkronizasyonu, token auth, CI + GHCR imajı.
+- [ ] CI'ın GitHub'da ilk çalışmasını kontrol et (push sonrası).
+- [ ] Desktop'a senkronizasyon istemcisi: ayarlardan sunucu URL'si ve token; `lookups`,
+      `updated_at` ve silmeler için yerel DB'ye alanlar (tombstone ya da değişiklik kuyruğu);
+      pull (`since`) + push (PUT/DELETE). Tanımlar her cihazda yerelden ya da Cambridge'den gelir.
+- [ ] VDS'e kurulum (podman + TLS için Caddy gibi bir reverse proxy). Kullanıcıyla planlanacak.
+- [ ] FSRS tekrar verisi için API tablosu (tekrar ekranı yapılınca).
+
 **Sonra**
-- [ ] `api/`: Go ile VDS'te çalışan senkronizasyon API'si.
 - [ ] `mobile/`: Flutter uygulaması.
 - [ ] Tarayıcı eklentisi: seçili kelimenin cümlesini ve sayfa adresini otomatik alma, YouTube
       altyazı satırı ve zaman damgası.
@@ -245,3 +324,9 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
     `old/` hiçbir şeyi etkilemez; betikler ve kod `old/` yokmuş gibi yazılır.
   - Kullanıcı doğruladı: pencerenin öne gelmesi ve telaffuz sesleri çalışıyor. Kullanıcının
     sorusu üzerine ağ kullanımı ilkesi "Teknik kararlar" bölümüne yazıldı.
+
+- **2026-11-26 — Oturum 1 (API):** Kullanıcı isteği: Go, `net/http`, PostgreSQL (podman),
+  sqlc, pgx; GitHub Actions ile otomatik imaj, adı `Dockerfile`. `api/` yazıldı. Testler, podman
+  ile imaj derleme (amd64 + arm64), container içinde uçtan uca test ve actionlint yapıldı.
+  sqlc podman imajıyla çalıştırılıyor (go.mod'a araç bağımlılığı eklenmedi). Commit edildi,
+  push edilmedi. Yerel test kaynakları `make clean` ile silindi.

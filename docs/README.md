@@ -25,7 +25,7 @@ The Turkish translation stays hidden until you ask for it.
 | Directory | What | Status |
 |---|---|---|
 | [`desktop/`](../desktop/) | KDE Plasma app (Python, PySide6) | working, v0.1 |
-| `api/` | Sync API (Go) | planned |
+| [`api/`](../api/) | Word-list sync API (Go, PostgreSQL) | working, v0.1 |
 | `mobile/` | Mobile app (Flutter) | planned |
 | [`old/`](../old/) | Earlier version: terminal app with local LLM feedback (Go, Bubble Tea, Ollama) | archived |
 
