@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const createUser = `-- name: CreateUser :one
@@ -21,6 +22,20 @@ func (q *Queries) CreateUser(ctx context.Context, name string) (User, error) {
 	return i, err
 }
 
+const deleteUser = `-- name: DeleteUser :execrows
+DELETE FROM users
+WHERE id = $1
+`
+
+// Also deletes the user's tokens and words (ON DELETE CASCADE).
+func (q *Queries) DeleteUser(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getUserByName = `-- name: GetUserByName :one
 SELECT id, name, created_at FROM users
 WHERE name = $1
@@ -31,4 +46,49 @@ func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) 
 	var i User
 	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
 	return i, err
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT
+  u.id,
+  u.name,
+  u.created_at,
+  (SELECT count(*) FROM words w WHERE w.user_id = u.id AND w.deleted_at IS NULL)::bigint AS word_count,
+  (SELECT count(*) FROM api_tokens t WHERE t.user_id = u.id)::bigint AS token_count
+FROM users u
+ORDER BY u.id
+`
+
+type ListUsersRow struct {
+	ID         int64
+	Name       string
+	CreatedAt  time.Time
+	WordCount  int64
+	TokenCount int64
+}
+
+func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
+	rows, err := q.db.Query(ctx, listUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.WordCount,
+			&i.TokenCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

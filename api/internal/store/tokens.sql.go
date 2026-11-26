@@ -7,51 +7,47 @@ package store
 
 import (
 	"context"
-	"time"
 )
 
 const authenticateToken = `-- name: AuthenticateToken :one
 WITH t AS (
-  UPDATE api_tokens SET last_used_at = now()
-  WHERE token_hash = $1
-  RETURNING user_id
+  UPDATE api_tokens AS tok SET last_used_at = now()
+  WHERE tok.id = $1 AND tok.user_id = $2
+  RETURNING tok.user_id
 )
 SELECT u.id, u.name, u.created_at
 FROM users u
 JOIN t ON t.user_id = u.id
 `
 
-// Resolves a token hash to its user and records the use.
-func (q *Queries) AuthenticateToken(ctx context.Context, tokenHash []byte) (User, error) {
-	row := q.db.QueryRow(ctx, authenticateToken, tokenHash)
+type AuthenticateTokenParams struct {
+	TokenID int64
+	UserID  int64
+}
+
+// Resolves a verified JWT (sub = user id, jti = token id) to its user and records the use.
+// No row means the token was revoked or its user deleted.
+func (q *Queries) AuthenticateToken(ctx context.Context, arg AuthenticateTokenParams) (User, error) {
+	row := q.db.QueryRow(ctx, authenticateToken, arg.TokenID, arg.UserID)
 	var i User
 	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
 	return i, err
 }
 
 const createToken = `-- name: CreateToken :one
-INSERT INTO api_tokens (user_id, token_hash, label)
-VALUES ($1, $2, $3)
+INSERT INTO api_tokens (user_id, label)
+VALUES ($1, $2)
 RETURNING id, user_id, label, created_at, last_used_at
 `
 
 type CreateTokenParams struct {
-	UserID    int64
-	TokenHash []byte
-	Label     string
+	UserID int64
+	Label  string
 }
 
-type CreateTokenRow struct {
-	ID         int64
-	UserID     int64
-	Label      string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-}
-
-func (q *Queries) CreateToken(ctx context.Context, arg CreateTokenParams) (CreateTokenRow, error) {
-	row := q.db.QueryRow(ctx, createToken, arg.UserID, arg.TokenHash, arg.Label)
-	var i CreateTokenRow
+func (q *Queries) CreateToken(ctx context.Context, arg CreateTokenParams) (ApiToken, error) {
+	row := q.db.QueryRow(ctx, createToken, arg.UserID, arg.Label)
+	var i ApiToken
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -81,29 +77,20 @@ func (q *Queries) DeleteToken(ctx context.Context, arg DeleteTokenParams) (int64
 }
 
 const listTokens = `-- name: ListTokens :many
-SELECT id, user_id, label, created_at, last_used_at
-FROM api_tokens
+SELECT id, user_id, label, created_at, last_used_at FROM api_tokens
 WHERE user_id = $1
 ORDER BY id
 `
 
-type ListTokensRow struct {
-	ID         int64
-	UserID     int64
-	Label      string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-}
-
-func (q *Queries) ListTokens(ctx context.Context, userID int64) ([]ListTokensRow, error) {
+func (q *Queries) ListTokens(ctx context.Context, userID int64) ([]ApiToken, error) {
 	rows, err := q.db.Query(ctx, listTokens, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListTokensRow
+	var items []ApiToken
 	for rows.Next() {
-		var i ListTokensRow
+		var i ApiToken
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,

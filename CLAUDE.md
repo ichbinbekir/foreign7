@@ -100,16 +100,21 @@ gizli; sadece göz butonuyla açılıyor.
 - [x] Telaffuz sesleri (`ffplay`): kullanıcı doğruladı, çalışıyor.
 
 ### API (v0.1, `api/`)
-- Go 1.27, `net/http` (Go 1.22+ yönlendirmesi), PostgreSQL 19, pgx v5.11, sqlc 1.31.1.
+- Go 1.27, `net/http` (Go 1.22+ yönlendirmesi), PostgreSQL 19, pgx v5.11, sqlc 1.31.1,
+  golang-jwt/jwt v5.3.1.
 - Uç noktalar: `GET /healthz`, `GET /v1/me`, `GET /v1/words?since=N&limit=M`,
   `GET|PUT|DELETE /v1/words/{word}`. Ayrıntı `api/README.md`'de.
-- CLI: `foreign7-api serve|migrate|user add|token add|token list|token revoke|version`.
+- CLI: `foreign7-api serve|migrate|user add|user list|user delete [--yes]|token add|token list|
+  token revoke|version`. Yönetim komutları `cmd/foreign7-api/admin.go`'da.
+- Gerekli ortam değişkenleri: `DATABASE_URL`, `JWT_SECRET` (en az 32 bayt; `serve`, `user add`,
+  `token add` için). Makefile'da sadece geliştirme için güvensiz bir varsayılan var.
 - Testler: birim (auth) ve gerçek PostgreSQL'e karşı 7 entegrasyon testi; hepsi geçiyor.
 - İmaj: `scratch` tabanlı, yaklaşık 11 MB, UID 65532. amd64 ve arm64 için yerelde podman ile
   derlendi. Container içinde uçtan uca curl testi yapıldı.
-- CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). actionlint temiz. `37ef347`
-  push edildi; **ilk çalışmanın sonucu henüz kontrol edilmedi** (o sırada api.github.com'a
-  erişilemedi). Kontrol: https://github.com/ichbinbekir/foreign7/actions İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
+- CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). İlk çalışma (`37ef347`)
+  **başarılı**; `ghcr.io/ichbinbekir/foreign7-api:latest` yayınlandı ve kullanıcı çekti.
+  O imaj JWT öncesi sürüm. Çalışmaları görmek için:
+  `curl -s "https://api.github.com/repos/ichbinbekir/foreign7/actions/runs?per_page=3"`. İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
   girdisi (`sqlc-version`), `postgres:19` servis imajı, GHCR paket görünürlüğü (ilk push'ta
   private olabilir; paket ayarlarından public/repoya bağlı yapılabilir).
 - Henüz **istemci yok**: desktop API'ye bağlanmıyor. Sıradaki adım desktop'a senkronizasyon
@@ -173,9 +178,18 @@ gizli; sadece göz butonuyla açılıyor.
   - Bilinen sınır: Eşzamanlı iki transaction'da sıra numarası commit sırasından farklı olabilir,
     teorik olarak bir istemci bir değişikliği kaçırabilir. Tek kullanıcılı kullanımda önemsiz;
     çok kullanıcıya açılırsa düşünülmeli.
-- **API — kimlik doğrulama:** Kayıt uç noktası yok. Kullanıcı ve token'lar CLI ile oluşturuluyor;
-  her cihaza ayrı token. Token biçimi `f7_` + 32 rastgele bayt (base64url). Her istekte
-  `last_used_at` güncelleniyor.
+- **API — kimlik doğrulama (JWT, kullanıcı isteği):** Kayıt uç noktası yok. Kullanıcı ve
+  token'lar CLI ile oluşturuluyor; her cihaza ayrı token. Token, `golang-jwt/jwt/v5` ile HS256
+  imzalı bir JWT: `iss=foreign7`, `aud=foreign7-api`, `sub`=user id, `jti`=`api_tokens.id`,
+  `iat`; `exp` yok (cihaz token'ları süresiz).
+  - Doğrulama iki adımlı: önce imza, algoritma (sadece HS256), iss, aud ve iat kontrolü (sahte
+    token DB'ye gitmez). Sonra `api_tokens` satırı (`id=jti AND user_id=sub`) hâlâ var mı;
+    `last_used_at` güncellenir. Satır kontrolü **bilerek** duruyor: revoke ve user delete anında
+    etkili olsun diye. Saf stateless JWT'ye geçme.
+  - `JWT_SECRET` değişirse tüm token'lar geçersiz olur. Anahtar rotasyonu (`kid`) yok.
+  - Migration `0002_jwt_tokens.sql`: `token_hash` sütunu kaldırıldı, eski token'lar silindi.
+  - `user delete` `--yes` olmadan sadece ne silineceğini gösterir; `--yes` ile kullanıcıyı,
+    token'larını ve kelimelerini (CASCADE) siler.
 - **API — migration:** `internal/database/migrations/*.sql` binary'ye gömülü. Sırayla,
   her biri kendi transaction'ında, advisory lock altında uygulanıyor; `schema_migrations`
   tablosu. sqlc da şemayı aynı klasörden okuyor. Yeni migration = yeni numaralı dosya; eski
@@ -204,12 +218,12 @@ foreign7/
 ├── .github/workflows/api.yml   ← API testi + GHCR imajı
 ├── api/
 │   ├── go.mod  sqlc.yaml  Makefile  Dockerfile  .dockerignore  README.md
-│   ├── cmd/foreign7-api/main.go          ← serve + admin CLI
+│   ├── cmd/foreign7-api/  main.go (serve, yönlendirme), admin.go (user/token komutları)
 │   └── internal/
 │       ├── database/  database.go (pool, migrate), migrations/*.sql, queries/*.sql
 │       ├── store/     ← sqlc çıktısı, elle düzenleme
 │       ├── server/    server.go, middleware.go, respond.go, words.go, server_test.go
-│       └── auth/      token.go (+ test)
+│       └── auth/      token.go: JWT üretme/doğrulama (+ test)
 └── desktop/
     ├── pyproject.toml   ← bağımlılıklar, `foreign7` gui-script
     ├── ruff.toml        ← indent-width = 2
@@ -240,7 +254,8 @@ make test          # podman'da postgres açar, tüm testler (-race)
 make run           # kaynaktan :8080
 make generate      # SQL değişince (sqlc, podman imajıyla)
 make image-run     # imajı podman ile derleyip :8080'de çalıştır
-podman exec foreign7-api /foreign7-api user add <ad> <cihaz>   # token üretir
+podman exec foreign7-api /foreign7-api user add <ad> <cihaz>   # JWT üretir
+podman exec foreign7-api /foreign7-api user list
 make clean         # oluşturulan her şeyi sil
 ```
 
@@ -276,7 +291,9 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
 
 **API / senkronizasyon**
 - [x] `api/` v0.1: kelime listesi senkronizasyonu, token auth, CI + GHCR imajı.
-- [ ] CI'ın GitHub'da ilk çalışmasını kontrol et (push sonrası).
+- [x] CI'ın GitHub'daki ilk çalışması başarılı.
+- [x] JWT token'lar (golang-jwt/jwt/v5), `user list`, `user delete`.
+- [ ] İsteğe bağlı: token süresi (`exp`), `JWT_SECRET` rotasyonu (`kid`), rate limiting.
 - [ ] Desktop'a senkronizasyon istemcisi: ayarlardan sunucu URL'si ve token; `lookups`,
       `updated_at` ve silmeler için yerel DB'ye alanlar (tombstone ya da değişiklik kuyruğu);
       pull (`since`) + push (PUT/DELETE). Tanımlar her cihazda yerelden ya da Cambridge'den gelir.
@@ -331,3 +348,9 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
   ile imaj derleme (amd64 + arm64), container içinde uçtan uca test ve actionlint yapıldı.
   sqlc podman imajıyla çalıştırılıyor (go.mod'a araç bağımlılığı eklenmedi). Yerel test
   kaynakları `make clean` ile silindi. Kullanıcı isteğiyle push edildi (`37ef347`).
+
+- **2026-11-26 — Oturum 1 (API, devam):** Push edildi; CI başarılı, imaj GHCR'da. Kullanıcı
+  isteğiyle token'lar `golang-jwt/jwt/v5` ile JWT'ye çevrildi (revoke için DB satırı kontrolü
+  korunarak), `user list` ve `user delete [--yes]` eklendi, migration 0002. Testler (JWT
+  reddetme durumları, revoke, user delete cascade) ve container içinde uçtan uca deneme yapıldı.
+  Commit edildi, push edilmedi.

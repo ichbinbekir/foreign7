@@ -16,18 +16,20 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ichbinbekir/foreign7/api/internal/auth"
 	"github.com/ichbinbekir/foreign7/api/internal/store"
 )
 
 type Server struct {
-	pool *pgxpool.Pool
-	q    *store.Queries
-	log  *slog.Logger
-	now  func() time.Time
+	pool   *pgxpool.Pool
+	q      *store.Queries
+	signer *auth.Signer
+	log    *slog.Logger
+	now    func() time.Time
 }
 
-func New(pool *pgxpool.Pool, log *slog.Logger) *Server {
-	return &Server{pool: pool, q: store.New(pool), log: log, now: time.Now}
+func New(pool *pgxpool.Pool, signer *auth.Signer, log *slog.Logger) *Server {
+	return &Server{pool: pool, q: store.New(pool), signer: signer, log: log, now: time.Now}
 }
 
 // Handler returns the full HTTP handler with middleware applied.

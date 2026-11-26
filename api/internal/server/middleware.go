@@ -20,6 +20,9 @@ func userFrom(ctx context.Context) store.User {
 }
 
 // authenticated resolves the bearer token to a user, or answers 401.
+//
+// The JWT signature is checked first, so forged tokens never reach the database. A valid
+// token is then accepted only while its api_tokens row exists (not revoked, user not deleted).
 func (s *Server) authenticated(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := auth.FromHeader(r.Header.Get("Authorization"))
@@ -28,10 +31,17 @@ func (s *Server) authenticated(next http.HandlerFunc) http.Handler {
 			writeError(w, http.StatusUnauthorized, "missing or malformed bearer token")
 			return
 		}
-		user, err := s.q.AuthenticateToken(r.Context(), auth.Hash(token))
+		claims, err := s.signer.Verify(token)
+		if err != nil {
+			unauthorized(w)
+			return
+		}
+		user, err := s.q.AuthenticateToken(r.Context(), store.AuthenticateTokenParams{
+			TokenID: claims.TokenID,
+			UserID:  claims.UserID,
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="foreign7", error="invalid_token"`)
-			writeError(w, http.StatusUnauthorized, "invalid token")
+			unauthorized(w)
 			return
 		}
 		if err != nil {
@@ -40,6 +50,11 @@ func (s *Server) authenticated(next http.HandlerFunc) http.Handler {
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user)))
 	})
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="foreign7", error="invalid_token"`)
+	writeError(w, http.StatusUnauthorized, "invalid token")
 }
 
 type statusRecorder struct {

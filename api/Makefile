@@ -20,6 +20,8 @@ PG_CREDS     = foreign7:foreign7
 
 DATABASE_URL      ?= postgres://$(PG_CREDS)@localhost:$(PG_PORT)/foreign7?sslmode=disable
 TEST_DATABASE_URL ?= postgres://$(PG_CREDS)@localhost:$(PG_PORT)/foreign7_test?sslmode=disable
+# Local development only. Production must set its own: `openssl rand -base64 48`.
+JWT_SECRET        ?= dev-only-insecure-jwt-secret-do-not-use-in-production
 
 SQLC = $(PODMAN) run --rm -v "$(CURDIR)":/src:Z -w /src $(SQLC_IMAGE)
 
@@ -46,7 +48,7 @@ test: db-up ## Unit + integration tests against the local database
 	TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -race ./...
 
 run: db-up ## Run the API from source on :$(API_PORT)
-	DATABASE_URL="$(DATABASE_URL)" LISTEN_ADDR=":$(API_PORT)" LOG_FORMAT=text \
+	DATABASE_URL="$(DATABASE_URL)" JWT_SECRET="$(JWT_SECRET)" LISTEN_ADDR=":$(API_PORT)" LOG_FORMAT=text \
 		go run -ldflags "-X main.version=$(VERSION)" ./cmd/foreign7-api serve
 
 db-up: ## Start PostgreSQL (container + volume) and create the test database
@@ -84,6 +86,7 @@ image-run: db-up image ## Run the built image against the local database on :$(A
 	-$(PODMAN) rm -f $(API_CONTAINER) >/dev/null 2>&1
 	$(PODMAN) run -d --name $(API_CONTAINER) --network $(NETWORK) -p 127.0.0.1:$(API_PORT):8080 \
 		-e DATABASE_URL="postgres://$(PG_CREDS)@$(DB_CONTAINER):5432/foreign7?sslmode=disable" \
+		-e JWT_SECRET="$(JWT_SECRET)" \
 		$(IMAGE)
 	@echo "API on http://localhost:$(API_PORT)  (logs: $(PODMAN) logs -f $(API_CONTAINER))"
 

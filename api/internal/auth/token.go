@@ -1,29 +1,84 @@
-// Package auth creates and hashes API bearer tokens.
+// Package auth issues and verifies API bearer tokens.
+//
+// Tokens are HS256-signed JWTs. "sub" is the user id and "jti" the id of the api_tokens row
+// that records the token. The signature is checked here, without touching the database;
+// the caller then checks that the row still exists, which is what makes revocation work.
 package auth
 
 import (
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
 	"strings"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
-// Prefix makes Foreign7 tokens recognizable (e.g. by secret scanners).
-const Prefix = "f7_"
+const (
+	issuer   = "foreign7"
+	audience = "foreign7-api"
 
-// NewToken returns a new random token and the hash to store for it.
-func NewToken() (token string, hash []byte) {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b) // crypto/rand.Read never returns an error
-	token = Prefix + base64.RawURLEncoding.EncodeToString(b)
-	return token, Hash(token)
+	// MinSecretBytes is the minimum JWT_SECRET length (HS256 key of at least 256 bits).
+	MinSecretBytes = 32
+	maxTokenBytes  = 4096
+)
+
+var ErrInvalidToken = errors.New("invalid token")
+
+// Claims identify the user and the token record.
+type Claims struct {
+	UserID  int64
+	TokenID int64
 }
 
-// Hash is what the database stores and looks tokens up by. Tokens are long random values,
-// so a plain SHA-256 is enough (no salt or slow hash needed).
-func Hash(token string) []byte {
-	sum := sha256.Sum256([]byte(token))
-	return sum[:]
+type Signer struct {
+	key []byte
+}
+
+// NewSigner returns a Signer for the given secret (JWT_SECRET).
+func NewSigner(secret string) (*Signer, error) {
+	if len(secret) < MinSecretBytes {
+		return nil, fmt.Errorf("JWT_SECRET must be at least %d bytes (e.g. `openssl rand -base64 48`)", MinSecretBytes)
+	}
+	return &Signer{key: []byte(secret)}, nil
+}
+
+// Issue signs a token for a user and token record. Device tokens don't expire; they are
+// revoked by deleting their record.
+func (s *Signer) Issue(c Claims, now time.Time) (string, error) {
+	t := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
+		Issuer:   issuer,
+		Audience: jwt.ClaimStrings{audience},
+		Subject:  strconv.FormatInt(c.UserID, 10),
+		ID:       strconv.FormatInt(c.TokenID, 10),
+		IssuedAt: jwt.NewNumericDate(now),
+	})
+	return t.SignedString(s.key)
+}
+
+// Verify checks the signature, algorithm, issuer and audience and returns the claims.
+func (s *Signer) Verify(token string) (Claims, error) {
+	if len(token) > maxTokenBytes {
+		return Claims{}, ErrInvalidToken
+	}
+	var rc jwt.RegisteredClaims
+	_, err := jwt.ParseWithClaims(token, &rc,
+		func(*jwt.Token) (any, error) { return s.key, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(issuer),
+		jwt.WithAudience(audience),
+		jwt.WithIssuedAt(),
+	)
+	if err != nil {
+		return Claims{}, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+	}
+	userID, err1 := strconv.ParseInt(rc.Subject, 10, 64)
+	tokenID, err2 := strconv.ParseInt(rc.ID, 10, 64)
+	if err1 != nil || err2 != nil || userID <= 0 || tokenID <= 0 {
+		return Claims{}, fmt.Errorf("%w: bad sub or jti", ErrInvalidToken)
+	}
+	return Claims{UserID: userID, TokenID: tokenID}, nil
 }
 
 // FromHeader extracts the token from an "Authorization: Bearer <token>" header value.
@@ -33,8 +88,5 @@ func FromHeader(value string) (string, bool) {
 		return "", false
 	}
 	token = strings.TrimSpace(token)
-	if !strings.HasPrefix(token, Prefix) || len(token) < len(Prefix)+16 {
-		return "", false
-	}
-	return token, true
+	return token, token != ""
 }

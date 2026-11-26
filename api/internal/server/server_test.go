@@ -29,9 +29,10 @@ import (
 )
 
 type env struct {
-	t    *testing.T
-	srv  *httptest.Server
-	pool *pgxpool.Pool
+	t      *testing.T
+	srv    *httptest.Server
+	pool   *pgxpool.Pool
+	signer *auth.Signer
 }
 
 func newEnv(t *testing.T) *env {
@@ -72,22 +73,37 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
+	signer, err := auth.NewSigner(testSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(New(pool, log).Handler())
+	srv := httptest.NewServer(New(pool, signer, log).Handler())
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, pool: pool}
+	return &env{t: t, srv: srv, pool: pool, signer: signer}
 }
+
+const testSecret = "integration-test-secret-0123456789abcdef"
 
 // user creates a user with one token and returns the token.
 func (e *env) user(name string) string {
 	e.t.Helper()
-	q := store.New(e.pool)
-	u, err := q.CreateUser(context.Background(), name)
+	u, err := store.New(e.pool).CreateUser(context.Background(), name)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	token, hash := auth.NewToken()
-	if _, err := q.CreateToken(context.Background(), store.CreateTokenParams{UserID: u.ID, TokenHash: hash}); err != nil {
+	return e.token(u.ID)
+}
+
+// token issues another token for a user and returns it.
+func (e *env) token(userID int64) string {
+	e.t.Helper()
+	row, err := store.New(e.pool).CreateToken(context.Background(), store.CreateTokenParams{UserID: userID})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	token, err := e.signer.Issue(auth.Claims{UserID: userID, TokenID: row.ID}, time.Now())
+	if err != nil {
 		e.t.Fatal(err)
 	}
 	return token
@@ -168,10 +184,18 @@ func TestHealth(t *testing.T) {
 func TestAuth(t *testing.T) {
 	e := newEnv(t)
 	token := e.user("alice")
-	fake, _ := auth.NewToken()
+	ctx := context.Background()
+	q := store.New(e.pool)
+	alice, _ := q.GetUserByName(ctx, "alice")
+
+	otherSigner, _ := auth.NewSigner(testSecret + "-other")
+	forged, _ := otherSigner.Issue(auth.Claims{UserID: alice.ID, TokenID: 1}, time.Now())
+	unknownRow, _ := e.signer.Issue(auth.Claims{UserID: alice.ID, TokenID: 999_999}, time.Now())
 
 	expectStatus(t, e.do("GET", "/v1/me", "", nil), http.StatusUnauthorized)
-	expectStatus(t, e.do("GET", "/v1/me", fake, nil), http.StatusUnauthorized)
+	expectStatus(t, e.do("GET", "/v1/me", "not-a-jwt", nil), http.StatusUnauthorized)
+	expectStatus(t, e.do("GET", "/v1/me", forged, nil), http.StatusUnauthorized)
+	expectStatus(t, e.do("GET", "/v1/me", unknownRow, nil), http.StatusUnauthorized)
 
 	r := e.do("GET", "/v1/me", token, nil)
 	expectStatus(t, r, http.StatusOK)
@@ -179,6 +203,26 @@ func TestAuth(t *testing.T) {
 	r.decode(t, &me)
 	if me.Name != "alice" {
 		t.Fatalf("name = %q", me.Name)
+	}
+
+	// A token is per device: revoking one leaves the others working.
+	second := e.token(alice.ID)
+	tokens, _ := q.ListTokens(ctx, alice.ID)
+	if _, err := q.DeleteToken(ctx, store.DeleteTokenParams{ID: tokens[0].ID, UserID: alice.ID}); err != nil {
+		t.Fatal(err)
+	}
+	expectStatus(t, e.do("GET", "/v1/me", token, nil), http.StatusUnauthorized)
+	expectStatus(t, e.do("GET", "/v1/me", second, nil), http.StatusOK)
+
+	// Deleting the user invalidates its remaining tokens and removes its words.
+	expectStatus(t, e.do("PUT", "/v1/words/run", second, wordBody(time.Now().UTC())), http.StatusOK)
+	if _, err := q.DeleteUser(ctx, alice.ID); err != nil {
+		t.Fatal(err)
+	}
+	expectStatus(t, e.do("GET", "/v1/me", second, nil), http.StatusUnauthorized)
+	var words int
+	if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM words").Scan(&words); err != nil || words != 0 {
+		t.Fatalf("words left after user delete: %d (err %v)", words, err)
 	}
 }
 

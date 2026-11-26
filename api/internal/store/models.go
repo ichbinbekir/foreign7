@@ -11,7 +11,6 @@ import (
 type ApiToken struct {
 	ID         int64
 	UserID     int64
-	TokenHash  []byte
 	Label      string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
