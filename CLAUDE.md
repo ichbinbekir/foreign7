@@ -33,19 +33,18 @@ gizli; sadece göz butonuyla açılıyor.
    çalışır, Plasma'nın platform temasını (Breeze, renkler, ikonlar) kendiliğinden alır. Renkler
    `palette(...)` ya da `QPalette` rollerinden gelir. Uygulamaya özel tek renkler CEFR seviye
    rozetleri (`ui/word_view.py: LEVEL_COLORS`).
-5. **Git:** Kullanıcı isteyince commit at. Commit mesajları İngilizce, sonunda attribution satırı.
+5. **Git:**
+   - **Commit:** Mantıklı noktalarda (bir iş bitince, çalışır durumdayken) sormadan at. Mesajlar
+     İngilizce, sonunda attribution satırı.
+   - **Push:** Kullanıcı açıkça "push at" demeden **asla push etme**. Force push hiç yok.
 6. **Monorepo:** Kökte `desktop/` var. İleride `api/` (Go, VDS'te) ve `mobile/` (Flutter) gelecek.
-   - `old/`: Projenin **önceki sürümü**. Go ile yazılmış bir TUI (Bubble Tea + Ollama): kelime
-     listeleri, anlam tahmini, LLM ile cümle değerlendirme. Arşiv olarak duruyor; kullanıcı
-     istemedikçe değiştirme. Kendi geçmişi (16 commit) merge commit `0657bde` ile korunuyor.
-     Fikir kaynağı olarak faydalı: `old/assets/prompts.json` (LLM promptları), cümle modu, TR/EN
-     arayüz.
-   - **Dikkat:** Eski uygulama verisini `~/.cache/foreign7`'de tutuyor (Go `os.UserCacheDir`).
-     Yeni uygulama aynı klasörde sadece `audio/` kullanıyor. `uninstall.sh --purge` bu klasörün
-     tamamını **silmemeli**.
+   - `old/`: Projenin **önceki sürümü** (Go TUI). Sadece arşiv olarak duruyor; geçmişi (16 commit)
+     merge commit `0657bde` ile korunuyor. **Bakma, örnek alma, değiştirme.** Kullanıcı gerektiğinde
+     hangi kısmın örnek alınacağını kendisi söyleyecek.
+   - `~/.cache/foreign7` eski uygulamayla ortak. `uninstall.sh --purge` sadece `audio/`'yu siliyor;
+     bu davranış kalsın.
    - Git: `origin` = `git@github.com:ichbinbekir/foreign7.git`, branch `master` (GitHub'daki
-     varsayılan branch). Eski repo geçmişinin devamı olduğu için normal push yapılır;
-     **force push yok.**
+     varsayılan branch).
 7. **Cambridge içeriği ve lisans:** Kod MIT lisanslı (`LICENSE`, sahibi "ichbinbekir"). Lisans
    metnine dokunma; Cambridge uyarısı `docs/README.md` ("Dictionary content") ve
    `desktop/README.md` içinde. Kurallar:
@@ -236,3 +235,6 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
     push yapıldı.
   - `uninstall.sh --purge` artık `~/.cache/foreign7`'nin tamamını silmiyor (eski uygulamanın
     verisi orada).
+  - Eski proje klasörü `~/Documents/test` silindi (içeriği `old/` altında ve GitHub'da).
+  - Kullanıcı kararları: `old/` örnek alınmayacak (gerekirse kendisi söyleyecek). Commit serbest,
+    push sadece kullanıcı isteyince.
