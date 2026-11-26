@@ -107,8 +107,9 @@ gizli; sadece göz butonuyla açılıyor.
 - Testler: birim (auth) ve gerçek PostgreSQL'e karşı 7 entegrasyon testi; hepsi geçiyor.
 - İmaj: `scratch` tabanlı, yaklaşık 11 MB, UID 65532. amd64 ve arm64 için yerelde podman ile
   derlendi. Container içinde uçtan uca curl testi yapıldı.
-- CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). actionlint temiz. **GitHub'da
-  henüz çalışmadı** (push edilmedi). İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
+- CI: `.github/workflows/api.yml` (test işi + GHCR'a image işi). actionlint temiz. `37ef347`
+  push edildi; **ilk çalışmanın sonucu henüz kontrol edilmedi** (o sırada api.github.com'a
+  erişilemedi). Kontrol: https://github.com/ichbinbekir/foreign7/actions İlk çalışmada kontrol edilecekler: `sqlc-dev/setup-sqlc@v5`
   girdisi (`sqlc-version`), `postgres:19` servis imajı, GHCR paket görünürlüğü (ilk push'ta
   private olabilir; paket ayarlarından public/repoya bağlı yapılabilir).
 - Henüz **istemci yok**: desktop API'ye bağlanmıyor. Sıradaki adım desktop'a senkronizasyon
@@ -328,5 +329,5 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
 - **2026-11-26 — Oturum 1 (API):** Kullanıcı isteği: Go, `net/http`, PostgreSQL (podman),
   sqlc, pgx; GitHub Actions ile otomatik imaj, adı `Dockerfile`. `api/` yazıldı. Testler, podman
   ile imaj derleme (amd64 + arm64), container içinde uçtan uca test ve actionlint yapıldı.
-  sqlc podman imajıyla çalıştırılıyor (go.mod'a araç bağımlılığı eklenmedi). Commit edildi,
-  push edilmedi. Yerel test kaynakları `make clean` ile silindi.
+  sqlc podman imajıyla çalıştırılıyor (go.mod'a araç bağımlılığı eklenmedi). Yerel test
+  kaynakları `make clean` ile silindi. Kullanıcı isteğiyle push edildi (`37ef347`).
