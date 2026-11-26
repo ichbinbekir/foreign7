@@ -68,7 +68,9 @@ foreign7-api token list bekir           # with last use
 foreign7-api token revoke bekir 2
 ```
 
-In a container: `podman exec foreign7-api /foreign7-api user list`.
+In a container: `podman exec <container> /foreign7-api user list` (with compose:
+`podman compose exec -T api /foreign7-api user list`). Use `-T` (no TTY) when a script captures
+the output; otherwise the token ends with a carriage return.
 
 Tokens are JWTs signed with HS256 (`golang-jwt/jwt/v5`) using `JWT_SECRET`. `sub` is the user
 id and `jti` the id of the token's record in `api_tokens`. A request is accepted only if the
@@ -91,18 +93,25 @@ each in a transaction, under a PostgreSQL advisory lock.
 
 ## Development
 
-Needs Go and podman. `make help` lists the targets.
+Needs Go, podman and a compose provider (`podman compose` uses `podman-compose`; on Arch:
+`pacman -S podman-compose`). `docker compose` works with the same `compose.yaml`.
+
+Settings live in `.env` (not committed), created from [`.env.example`](.env.example) on first
+use. The API reads it at startup via godotenv; real environment variables take precedence, and
+the container image has no `.env` at all. `compose.yaml` reads the same file.
 
 ```sh
-make test         # starts PostgreSQL in podman, runs unit + integration tests
-make run          # API from source on :8080
+make test         # start PostgreSQL (compose), run unit + integration tests
+make run          # API from source on :8080, database from compose
+make up           # build the image, start PostgreSQL + API in containers
+make down         # stop (data kept); `make clean` also deletes the volume and the image
 make generate     # after editing SQL in internal/database/{migrations,queries}
-make image-run    # build the image with podman and run it on :8080
-make clean        # remove the containers, volume, network and image created above
+podman compose exec -T api /foreign7-api user add bekir laptop
 ```
 
-Integration tests run only when `TEST_DATABASE_URL` is set; each test uses its own temporary
-schema and drops it afterwards.
+`make help` lists everything. Integration tests run only when `TEST_DATABASE_URL` is set;
+each test uses its own temporary schema and drops it afterwards. The test database is created
+by `dev/initdb/` when the volume is first initialized.
 
 | Path | |
 |---|---|

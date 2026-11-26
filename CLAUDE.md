@@ -30,11 +30,13 @@ gizli; sadece göz butonuyla açılıyor.
    - Sisteme yazılan her dosya `desktop/install.sh`'in başında listelenmeli ve
      `desktop/uninstall.sh` onu silmeli. Yeni bir dosya ya da konum eklersen iki betiği de güncelle.
    - pip önbellek kullanmasın (`PIP_NO_CACHE_DIR=1`, install.sh böyle yapıyor).
-   - API geliştirme için yerelde sadece podman ve sistem Go'su kullanılır (Go önbelleği standart
-     `~/go`, `~/.cache/go-build`; kullanıcı zaten kullanıyor). `api/Makefile` oluşturduğu her şeyi
-     başta listeler ve `make clean` siler (container'lar, volume, network, yerel imaj). Çekilen
-     temel imajlar (`postgres:19`, `sqlc/sqlc:1.31.1`, `golang:1.27-trixie`) Makefile başında
-     yazılı. Geçici araç imajlarını (ör. actionlint) kullandıktan sonra `podman rmi` ile sil.
+   - API geliştirme için yerelde podman, `podman-compose` (pacman, kullanıcı kurdu;
+     `sudo pacman -Rns podman-compose` ile kalkar) ve sistem Go'su kullanılır (Go önbelleği
+     standart `~/go`, `~/.cache/go-build`). Container'lar `api/compose.yaml`'da; `make clean`
+     container'ları, volume'u, `localhost/foreign7-api:dev` imajını ve build ara imajlarını siler
+     (doğrulandı, iz kalmıyor). Temel imajlar (`postgres:19`, `sqlc/sqlc:1.31.1`,
+     `golang:1.27-trixie`) silinmez. Geçici araç imajlarını (ör. actionlint) kullandıktan sonra
+     `podman rmi` ile sil.
    - Sistem paketi (pacman) gerekirse kullanıcıya sor; sudo'yu kullanıcı çalıştırıyor. Kaldırma
      komutunu da söyle (`sudo pacman -Rns <paket>`).
 4. **Tema:** Elle renk, stil ya da font yazılmaz. Uygulama sistem Qt'si (pacman `pyside6`) ile
@@ -107,7 +109,23 @@ gizli; sadece göz butonuyla açılıyor.
 - CLI: `foreign7-api serve|migrate|user add|user list|user delete [--yes]|token add|token list|
   token revoke|version`. Yönetim komutları `cmd/foreign7-api/admin.go`'da.
 - Gerekli ortam değişkenleri: `DATABASE_URL`, `JWT_SECRET` (en az 32 bayt; `serve`, `user add`,
-  `token add` için). Makefile'da sadece geliştirme için güvensiz bir varsayılan var.
+  `token add` için).
+- **Ayarlar `.env`'de (kullanıcı isteği, `joho/godotenv` v1.5.1):** `api/.env.example` repoda
+  (şablon, geliştirme için güvensiz JWT_SECRET içerir), `api/.env` gitignore'da; `make` ilk
+  çalışınca şablondan kopyalar. API başlarken çalışma klasöründeki `.env`'yi okur; gerçek ortam
+  değişkenleri önce gelir, `.env` yoksa sessizce geçer (imajda `.env` yok). `compose.yaml` ve
+  Makefile (`-include .env` + `export`) aynı dosyayı kullanır.
+- **Compose (`api/compose.yaml`, kullanıcı isteği):** `postgres` (19, healthcheck, volume
+  `pgdata`, `dev/initdb/01-test-database.sql` ilk açılışta `foreign7_test`'i oluşturur) ve `api`
+  (Dockerfile'dan build, `VERSION` arg, postgres sağlıklı olunca başlar). `docker compose` ile de
+  uyumlu. podman-compose 1.6.0'da `up --wait` çalışıyor (çıktıdaki `-1` satırları zararsız).
+  - `podman compose exec` TTY açar, çıktı `\r\n` ile biter. Token'ı betikte yakalarken `-T` kullan,
+    yoksa başlıkta `\r` kalır ve Go 400 döner.
+- **Makefile artık sadece kısayol:** `help`, `.env`, `generate`, `check-generated`, `fmt`, `vet`,
+  `db`, `test`, `run`, `up`, `down`, `logs`, `clean`.
+- **Kullanıcı / token modeli (kullanıcıya açıklandı):** Kullanıcı = kişi/hesap, kelimeler
+  kullanıcıya bağlı. Her token tek bir kullanıcıya ait, kullanıcı başına çok token olabilir
+  (pratikte cihaz başına bir; `label` sadece not). Ayrı cihaz tablosu yok, gerekirse eklenir.
 - Testler: birim (auth) ve gerçek PostgreSQL'e karşı 7 entegrasyon testi; hepsi geçiyor.
 - İmaj: `scratch` tabanlı, yaklaşık 11 MB, UID 65532. amd64 ve arm64 için yerelde podman ile
   derlendi. Container içinde uçtan uca curl testi yapıldı.
@@ -218,6 +236,7 @@ foreign7/
 ├── .github/workflows/api.yml   ← API testi + GHCR imajı
 ├── api/
 │   ├── go.mod  sqlc.yaml  Makefile  Dockerfile  .dockerignore  README.md
+│   ├── compose.yaml  .env.example  (.env: gitignore)  dev/initdb/01-test-database.sql
 │   ├── cmd/foreign7-api/  main.go (serve, yönlendirme), admin.go (user/token komutları)
 │   └── internal/
 │       ├── database/  database.go (pool, migrate), migrations/*.sql, queries/*.sql
@@ -250,13 +269,14 @@ API:
 
 ```sh
 cd api
-make test          # podman'da postgres açar, tüm testler (-race)
-make run           # kaynaktan :8080
+make test          # compose ile postgres açar, tüm testler (-race); önbelleksiz: go test -count=1
+make run           # kaynaktan :8080 (.env'yi okur)
+make up            # imajı derleyip postgres + api'yi compose ile başlat
+make down          # durdur (veri kalır)
 make generate      # SQL değişince (sqlc, podman imajıyla)
-make image-run     # imajı podman ile derleyip :8080'de çalıştır
-podman exec foreign7-api /foreign7-api user add <ad> <cihaz>   # JWT üretir
-podman exec foreign7-api /foreign7-api user list
-make clean         # oluşturulan her şeyi sil
+podman compose exec -T api /foreign7-api user add <ad> <cihaz>   # JWT üretir
+podman compose exec -T api /foreign7-api user list
+make clean         # container + volume + dev imajı + build artıkları
 ```
 
 **GUI testi / ekran görüntüsü:** Gerçek Wayland platformunda, ekranda pencere açmadan çizdir.
@@ -354,3 +374,7 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
   korunarak), `user list` ve `user delete [--yes]` eklendi, migration 0002. Testler (JWT
   reddetme durumları, revoke, user delete cascade) ve container içinde uçtan uca deneme yapıldı.
   Commit edildi, push edilmedi.
+- **2026-11-26 — Oturum 1 (API, compose):** Kullanıcı isteğiyle godotenv ile `.env` desteği,
+  `compose.yaml` (Makefile'daki podman komutlarının yerine) ve sadeleşmiş Makefile. Kullanıcı
+  `podman-compose` kurdu. `make test` / `make up` / kullanıcı + JWT + curl / `make clean`
+  uçtan uca doğrulandı. Commit edildi, push edilmedi.

@@ -11,3 +11,6 @@ dist/
 .idea/
 *.swp
 .DS_Store
+
+# Local settings (api/.env.example is the template)
+.env

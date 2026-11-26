@@ -1,6 +1,7 @@
 // Command foreign7-api is the Foreign7 sync API server and its admin CLI.
 //
-// Configuration comes from the environment:
+// Configuration comes from the environment. For local development it can also be put in a
+// .env file in the working directory (see .env.example); real environment variables win.
 //
 //	DATABASE_URL   PostgreSQL URL (required)
 //	JWT_SECRET     HS256 signing key, at least 32 bytes (required by serve, user add, token add)
@@ -13,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -21,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 
 	"github.com/ichbinbekir/foreign7/api/internal/auth"
 	"github.com/ichbinbekir/foreign7/api/internal/database"
@@ -67,6 +70,12 @@ func run(args []string) error {
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		return fmt.Errorf("unknown command %q", cmd)
+	}
+
+	// godotenv never overrides variables that are already set. No .env (e.g. in the
+	// container image) is fine.
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("load .env: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
