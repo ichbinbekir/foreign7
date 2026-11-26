@@ -10,7 +10,7 @@
 #
 # At runtime the app also writes (removed by ./uninstall.sh --purge):
 #   ~/.local/share/foreign7/   saved words (SQLite)
-#   ~/.cache/foreign7/audio/   pronunciation audio cache
+#   ~/.cache/foreign7/         pronunciation audio cache
 #   ~/.config/foreign7/        window geometry
 #   [foreign7] in ~/.config/kglobalshortcutsrc   the Meta+S shortcut (KDE)
 #

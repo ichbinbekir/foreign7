@@ -40,9 +40,8 @@ gizli; sadece göz butonuyla açılıyor.
 6. **Monorepo:** Kökte `desktop/` var. İleride `api/` (Go, VDS'te) ve `mobile/` (Flutter) gelecek.
    - `old/`: Projenin **önceki sürümü** (Go TUI). Sadece arşiv olarak duruyor; geçmişi (16 commit)
      merge commit `0657bde` ile korunuyor. **Bakma, örnek alma, değiştirme.** Kullanıcı gerektiğinde
-     hangi kısmın örnek alınacağını kendisi söyleyecek.
-   - `~/.cache/foreign7` eski uygulamayla ortak. `uninstall.sh --purge` sadece `audio/`'yu siliyor;
-     bu davranış kalsın.
+     hangi kısmın örnek alınacağını kendisi söyleyecek. Yeni kod ve betikler `old/` yokmuş gibi
+     davranır (ortak klasörler vs. için özel durum yazılmaz).
    - Git: `origin` = `git@github.com:ichbinbekir/foreign7.git`, branch `master` (GitHub'daki
      varsayılan branch).
 7. **Cambridge içeriği ve lisans:** Kod MIT lisanslı (`LICENSE`, sahibi "ichbinbekir"). Lisans
@@ -239,10 +238,10 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
     `git merge -s ours --allow-unrelated-histories` + `git read-tree --prefix=old/` ile `old/`
     altına alındı; 16 eski commit korundu. Yerel branch `main`'den `master`'a çevrildi ve normal
     push yapıldı.
-  - `uninstall.sh --purge` artık `~/.cache/foreign7`'nin tamamını silmiyor (eski uygulamanın
-    verisi orada).
   - Eski proje klasörü `~/Documents/test` silindi (içeriği `old/` altında ve GitHub'da).
   - Kullanıcı kararları: `old/` örnek alınmayacak (gerekirse kendisi söyleyecek). Commit serbest,
     push sadece kullanıcı isteyince.
+  - Kullanıcı isteğiyle `uninstall.sh --purge` yine `~/.cache/foreign7`'nin tamamını siliyor.
+    `old/` hiçbir şeyi etkilemez; betikler ve kod `old/` yokmuş gibi yazılır.
   - Kullanıcı doğruladı: pencerenin öne gelmesi ve telaffuz sesleri çalışıyor. Kullanıcının
     sorusu üzerine ağ kullanımı ilkesi "Teknik kararlar" bölümüne yazıldı.
