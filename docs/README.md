@@ -27,6 +27,7 @@ The Turkish translation stays hidden until you ask for it.
 | [`desktop/`](../desktop/) | KDE Plasma app (Python, PySide6) | working, v0.1 |
 | `api/` | Sync API (Go) | planned |
 | `mobile/` | Mobile app (Flutter) | planned |
+| [`old/`](../old/) | Earlier version: terminal app with local LLM feedback (Go, Bubble Tea, Ollama) | archived |
 
 See [`desktop/README.md`](../desktop/README.md) to install and use the desktop app.
 

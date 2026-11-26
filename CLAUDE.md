@@ -35,6 +35,17 @@ gizli; sadece göz butonuyla açılıyor.
    rozetleri (`ui/word_view.py: LEVEL_COLORS`).
 5. **Git:** Kullanıcı isteyince commit at. Commit mesajları İngilizce, sonunda attribution satırı.
 6. **Monorepo:** Kökte `desktop/` var. İleride `api/` (Go, VDS'te) ve `mobile/` (Flutter) gelecek.
+   - `old/`: Projenin **önceki sürümü**. Go ile yazılmış bir TUI (Bubble Tea + Ollama): kelime
+     listeleri, anlam tahmini, LLM ile cümle değerlendirme. Arşiv olarak duruyor; kullanıcı
+     istemedikçe değiştirme. Kendi geçmişi (16 commit) merge commit `0657bde` ile korunuyor.
+     Fikir kaynağı olarak faydalı: `old/assets/prompts.json` (LLM promptları), cümle modu, TR/EN
+     arayüz.
+   - **Dikkat:** Eski uygulama verisini `~/.cache/foreign7`'de tutuyor (Go `os.UserCacheDir`).
+     Yeni uygulama aynı klasörde sadece `audio/` kullanıyor. `uninstall.sh --purge` bu klasörün
+     tamamını **silmemeli**.
+   - Git: `origin` = `git@github.com:ichbinbekir/foreign7.git`, branch `master` (GitHub'daki
+     varsayılan branch). Eski repo geçmişinin devamı olduğu için normal push yapılır;
+     **force push yok.**
 7. **Cambridge içeriği ve lisans:** Kod MIT lisanslı (`LICENSE`, sahibi "ichbinbekir"). Lisans
    metnine dokunma; Cambridge uyarısı `docs/README.md` ("Dictionary content") ve
    `desktop/README.md` içinde. Kurallar:
@@ -134,6 +145,7 @@ foreign7/
 ├── docs/
 │   ├── README.md        ← proje özeti, ekran görüntüleri, Cambridge uyarısı (GitHub ana sayfası)
 │   └── screenshot1.png  screenshot2.png  screenshot3.png
+├── old/                 ← önceki sürüm (Go TUI), arşiv, geçmişi korunuyor
 └── desktop/
     ├── pyproject.toml   ← bağımlılıklar, `foreign7` gui-script
     ├── ruff.toml        ← indent-width = 2
@@ -218,3 +230,9 @@ Kullanıcının istekleri ve konuşulan fikirler. Öncelik sırası kullanıcıy
   - MIT `LICENSE` eklendi, `pyproject.toml`'a `license = "MIT"` yazıldı.
   - Cambridge uyarısı README'lere, içerik kuralları bu dosyaya eklendi.
   - Kullanıcı repoyu GitHub'a koymayı planlıyor; e-postasının görünmesinde sorun yok.
+  - Eski Go TUI projesi (`~/Documents/test/foreign7`, GitHub `ichbinbekir/foreign7` `master`)
+    `git merge -s ours --allow-unrelated-histories` + `git read-tree --prefix=old/` ile `old/`
+    altına alındı; 16 eski commit korundu. Yerel branch `main`'den `master`'a çevrildi ve normal
+    push yapıldı.
+  - `uninstall.sh --purge` artık `~/.cache/foreign7`'nin tamamını silmiyor (eski uygulamanın
+    verisi orada).
